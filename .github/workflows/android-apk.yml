@@ -29,7 +29,8 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Prepare debug keystore and environment
+      - name: Prepare build environment and detect Gradle runner
+        id: gradle-setup
         run: |
           if [ ! -f debug.keystore ]; then
             if [ -f debug.keystore.base64 ]; then
@@ -46,16 +47,28 @@ jobs:
                 -dname "CN=Android Debug,O=Android,C=US"
             fi
           fi
+
           if [ ! -f .env ] && [ -f .env.example ]; then
             cp .env.example .env
           fi
-          chmod +x ./gradlew
+
+          if [ -f ./gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            chmod +x ./gradlew
+            echo "cmd=./gradlew" >> "$GITHUB_OUTPUT"
+            echo "version=" >> "$GITHUB_OUTPUT"
+          else
+            VER=$(grep -oE 'gradle-[0-9]+(\.[0-9]+)+' gradle/wrapper/gradle-wrapper.properties | head -n1 | sed 's/gradle-//' || true)
+            echo "cmd=gradle" >> "$GITHUB_OUTPUT"
+            echo "version=${VER:-9.3.1}" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ steps.gradle-setup.outputs.version }}
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon
+        run: ${{ steps.gradle-setup.outputs.cmd }} assembleDebug --no-daemon
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
@@ -72,7 +85,7 @@ jobs:
         run: |
           if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
-            ./gradlew assembleRelease --no-daemon
+            ${{ steps.gradle-setup.outputs.cmd }} assembleRelease --no-daemon
             echo "RELEASE_BUILT=true" >> "$GITHUB_ENV"
           else
             echo "Skipping release APK build; signing secrets not configured."
