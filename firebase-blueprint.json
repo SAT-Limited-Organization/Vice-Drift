@@ -1,0 +1,105 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated driver profile, selected vehicle, paint customization, and career stats.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the driver." },
+        "driverName": { "type": "string", "description": "Driver callsign displayed in lobbies and leaderboards." },
+        "selectedCarId": { "type": "string", "enum": ["banshee_gt", "infernus_v8", "comet_rs", "turismo_x"] },
+        "primaryPaintHex": { "type": "string", "description": "Selected hex color for vehicle body paint." },
+        "wins": { "type": "integer", "description": "Total competitive multiplayer wins." },
+        "racesCompleted": { "type": "integer", "description": "Total completed races." },
+        "totalDriftScore": { "type": "integer", "description": "Cumulative drift score across all races." },
+        "bestLapMs": { "type": "integer", "description": "Fastest lap time in milliseconds (0 if unset)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "driverName", "selectedCarId", "primaryPaintHex", "wins", "racesCompleted", "totalDriftScore", "bestLapMs", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Competitive track record posted after completing a race.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the record holder." },
+        "driverName": { "type": "string", "description": "Driver callsign." },
+        "trackId": { "type": "string", "enum": ["downtown_grid", "vice_harbor", "neon_crosstown"] },
+        "carId": { "type": "string", "enum": ["banshee_gt", "infernus_v8", "comet_rs", "turismo_x"] },
+        "bestLapMs": { "type": "integer", "description": "Best lap duration in milliseconds." },
+        "totalRaceMs": { "type": "integer", "description": "Total race duration in milliseconds." },
+        "driftScore": { "type": "integer", "description": "Drift points scored during the race." },
+        "raceMode": { "type": "string", "enum": ["solo", "multiplayer"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "driverName", "trackId", "carId", "bestLapMs", "totalRaceMs", "driftScore", "raceMode", "createdAt", "updatedAt"]
+    },
+    "RaceRoom": {
+      "title": "RaceRoom",
+      "description": "Real-time competitive multiplayer racing lobby and match state.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "description": "6-character alphanumeric lobby join code." },
+        "hostId": { "type": "string", "description": "UID of the lobby creator." },
+        "hostName": { "type": "string", "description": "Callsign of the lobby host." },
+        "trackId": { "type": "string", "enum": ["downtown_grid", "vice_harbor", "neon_crosstown"] },
+        "status": { "type": "string", "enum": ["waiting", "countdown", "racing", "finished"] },
+        "maxPlayers": { "type": "integer" },
+        "totalLaps": { "type": "integer" },
+        "playerIds": { "type": "array", "description": "Bounded list of up to 4 participant UIDs." },
+        "winnerId": { "type": "string", "description": "Optional UID of race winner." },
+        "winnerName": { "type": "string", "description": "Optional callsign of race winner." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["roomCode", "hostId", "hostName", "trackId", "status", "maxPlayers", "totalLaps", "playerIds", "createdAt", "updatedAt"]
+    },
+    "RacerState": {
+      "title": "RacerState",
+      "description": "Real-time vehicle telemetry and lap progress for a participant inside a race room.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "roomId": { "type": "string" },
+        "driverName": { "type": "string" },
+        "carId": { "type": "string", "enum": ["banshee_gt", "infernus_v8", "comet_rs", "turismo_x"] },
+        "paintHex": { "type": "string" },
+        "posX": { "type": "number" },
+        "posY": { "type": "number" },
+        "headingRad": { "type": "number" },
+        "velX": { "type": "number" },
+        "velY": { "type": "number" },
+        "speedKmh": { "type": "integer" },
+        "drifting": { "type": "boolean" },
+        "lap": { "type": "integer" },
+        "checkpointIndex": { "type": "integer" },
+        "progressScore": { "type": "number" },
+        "ready": { "type": "boolean" },
+        "finished": { "type": "boolean" },
+        "finishTimeMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "roomId", "driverName", "carId", "paintHex", "posX", "posY", "headingRad", "velX", "velY", "speedKmh", "drifting", "lap", "checkpointIndex", "progressScore", "ready", "finished", "finishTimeMs", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated driver garage profile and career stats."
+    },
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Track-scoped competitive lap and race records."
+    },
+    "/race_rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/RaceRoom" },
+      "description": "Multiplayer race lobbies."
+    },
+    "/race_rooms/{roomId}/racers/{racerUid}": {
+      "schema": { "$ref": "#/entities/RacerState" },
+      "description": "Live per-player telemetry inside a multiplayer race room."
+    }
+  }
+}

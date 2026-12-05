@@ -1,0 +1,6 @@
+{
+  "name": "Vice Drift",
+  "description": "Top-down street racing game with classic 2.5D city blocks, realistic drift physics, and real-time competitive multiplayer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

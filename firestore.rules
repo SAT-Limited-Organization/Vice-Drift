@@ -1,0 +1,226 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidTrackId(trackId) {
+      return trackId in ['downtown_grid', 'vice_harbor', 'neon_crosstown'];
+    }
+
+    function isValidCarId(carId) {
+      return carId in ['banshee_gt', 'infernus_v8', 'comet_rs', 'turismo_x'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.driverName is string && data.driverName.size() >= 2 && data.driverName.size() <= 24 &&
+             isValidCarId(data.selectedCarId) &&
+             data.primaryPaintHex is string && data.primaryPaintHex.size() >= 4 && data.primaryPaintHex.size() <= 9 &&
+             data.primaryPaintHex.matches('^#[0-9a-fA-F]{6,8}$') &&
+             data.wins is int && data.wins >= 0 && data.wins <= 1000000 &&
+             data.racesCompleted is int && data.racesCompleted >= 0 && data.racesCompleted <= 1000000 &&
+             data.totalDriftScore is int && data.totalDriftScore >= 0 && data.totalDriftScore <= 100000000 &&
+             data.bestLapMs is int && data.bestLapMs >= 0 && data.bestLapMs <= 3600000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.driverName is string && data.driverName.size() >= 2 && data.driverName.size() <= 24 &&
+             isValidTrackId(data.trackId) &&
+             isValidCarId(data.carId) &&
+             data.bestLapMs is int && data.bestLapMs >= 1000 && data.bestLapMs <= 3600000 &&
+             data.totalRaceMs is int && data.totalRaceMs >= 1000 && data.totalRaceMs <= 7200000 &&
+             data.driftScore is int && data.driftScore >= 0 && data.driftScore <= 10000000 &&
+             data.raceMode in ['solo', 'multiplayer'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRaceRoom(data) {
+      return data.roomCode is string && data.roomCode.size() == 6 && data.roomCode.matches('^[A-Z0-9]{6}$') &&
+             data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 2 && data.hostName.size() <= 24 &&
+             isValidTrackId(data.trackId) &&
+             data.status in ['waiting', 'countdown', 'racing', 'finished'] &&
+             data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 4 &&
+             data.totalLaps is int && data.totalLaps >= 1 && data.totalLaps <= 5 &&
+             data.playerIds is list && data.playerIds.size() >= 1 && data.playerIds.size() <= 4 &&
+             data.playerIds[0] is string &&
+             (!('winnerId' in data) || (data.winnerId is string && data.winnerId.size() >= 1 && data.winnerId.size() <= 128)) &&
+             (!('winnerName' in data) || (data.winnerName is string && data.winnerName.size() >= 2 && data.winnerName.size() <= 24)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRacer(data, roomId, racerUid) {
+      return data.userId is string && data.userId == racerUid &&
+             data.roomId is string && data.roomId == roomId &&
+             data.driverName is string && data.driverName.size() >= 2 && data.driverName.size() <= 24 &&
+             isValidCarId(data.carId) &&
+             data.paintHex is string && data.paintHex.size() >= 4 && data.paintHex.size() <= 9 &&
+             data.posX is number && data.posX >= -100000 && data.posX <= 100000 &&
+             data.posY is number && data.posY >= -100000 && data.posY <= 100000 &&
+             data.headingRad is number && data.headingRad >= -100 && data.headingRad <= 100 &&
+             data.velX is number && data.velX >= -5000 && data.velX <= 5000 &&
+             data.velY is number && data.velY >= -5000 && data.velY <= 5000 &&
+             data.speedKmh is int && data.speedKmh >= 0 && data.speedKmh <= 500 &&
+             data.drifting is bool &&
+             data.lap is int && data.lap >= 0 && data.lap <= 20 &&
+             data.checkpointIndex is int && data.checkpointIndex >= 0 && data.checkpointIndex <= 100 &&
+             data.progressScore is number && data.progressScore >= 0 && data.progressScore <= 1000000 &&
+             data.ready is bool &&
+             data.finished is bool &&
+             data.finishTimeMs is int && data.finishTimeMs >= 0 && data.finishTimeMs <= 7200000 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'driverName', 'selectedCarId', 'primaryPaintHex', 'wins', 'racesCompleted', 'totalDriftScore', 'bestLapMs', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'driverName', 'selectedCarId', 'primaryPaintHex', 'wins', 'racesCompleted', 'totalDriftScore', 'bestLapMs', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['driverName', 'selectedCarId', 'primaryPaintHex', 'wins', 'racesCompleted', 'totalDriftScore', 'bestLapMs', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /leaderboard/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId);
+      allow list: if isSignedIn() && (
+        resource.data.trackId in ['downtown_grid', 'vice_harbor', 'neon_crosstown'] ||
+        resource.data.userId == request.auth.uid
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(entryId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'driverName', 'trackId', 'carId', 'bestLapMs', 'totalRaceMs', 'driftScore', 'raceMode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'driverName', 'trackId', 'carId', 'bestLapMs', 'totalRaceMs', 'driftScore', 'raceMode', 'createdAt', 'updatedAt']) &&
+                       isValidLeaderboardEntry(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(entryId) &&
+                       isValidLeaderboardEntry(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().trackId == existing().trackId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['driverName', 'carId', 'bestLapMs', 'totalRaceMs', 'driftScore', 'raceMode', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(entryId) && existing().userId == request.auth.uid;
+    }
+
+    match /race_rooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId);
+      allow list: if isSignedIn() && (
+        resource.data.status == 'waiting' ||
+        request.auth.uid in resource.data.playerIds
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       incoming().hostId == request.auth.uid &&
+                       incoming().status == 'waiting' &&
+                       incoming().playerIds.size() == 1 &&
+                       incoming().playerIds[0] == request.auth.uid &&
+                       incoming().keys().hasAll(['roomCode', 'hostId', 'hostName', 'trackId', 'status', 'maxPlayers', 'totalLaps', 'playerIds', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['roomCode', 'hostId', 'hostName', 'trackId', 'status', 'maxPlayers', 'totalLaps', 'playerIds', 'createdAt', 'updatedAt']) &&
+                       isValidRaceRoom(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       isValidRaceRoom(incoming()) &&
+                       existing().status != 'finished' &&
+                       incoming().hostId == existing().hostId &&
+                       incoming().roomCode == existing().roomCode &&
+                       incoming().trackId == existing().trackId &&
+                       incoming().maxPlayers == existing().maxPlayers &&
+                       incoming().totalLaps == existing().totalLaps &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (existing().status == 'waiting' &&
+                          !(request.auth.uid in existing().playerIds) &&
+                          existing().playerIds.size() < existing().maxPlayers &&
+                          incoming().playerIds.hasAll(existing().playerIds) &&
+                          incoming().playerIds.size() == existing().playerIds.size() + 1 &&
+                          (request.auth.uid in incoming().playerIds) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['playerIds', 'updatedAt'])) ||
+                         (existing().status == 'waiting' &&
+                          (request.auth.uid in existing().playerIds) &&
+                          request.auth.uid != existing().hostId &&
+                          !(request.auth.uid in incoming().playerIds) &&
+                          existing().playerIds.hasAll(incoming().playerIds) &&
+                          incoming().playerIds.size() == existing().playerIds.size() - 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['playerIds', 'updatedAt'])) ||
+                         (request.auth.uid == existing().hostId &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'winnerId', 'winnerName', 'updatedAt'])) ||
+                         ((request.auth.uid in existing().playerIds) &&
+                          existing().status == 'racing' &&
+                          incoming().status == 'finished' &&
+                          ('winnerId' in incoming()) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'winnerId', 'winnerName', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(roomId) && existing().hostId == request.auth.uid;
+
+      match /racers/{racerUid} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(racerUid);
+        allow list: if isSignedIn() && isValidId(roomId) && resource.data.roomId == roomId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(racerUid) &&
+                         request.auth.uid == racerUid &&
+                         incoming().keys().hasAll(['userId', 'roomId', 'driverName', 'carId', 'paintHex', 'posX', 'posY', 'headingRad', 'velX', 'velY', 'speedKmh', 'drifting', 'lap', 'checkpointIndex', 'progressScore', 'ready', 'finished', 'finishTimeMs', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'roomId', 'driverName', 'carId', 'paintHex', 'posX', 'posY', 'headingRad', 'velX', 'velY', 'speedKmh', 'drifting', 'lap', 'checkpointIndex', 'progressScore', 'ready', 'finished', 'finishTimeMs', 'updatedAt']) &&
+                         isValidRacer(incoming(), roomId, racerUid) &&
+                         exists(/databases/$(database)/documents/race_rooms/$(roomId));
+
+        allow update: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(racerUid) &&
+                         request.auth.uid == racerUid &&
+                         isValidRacer(incoming(), roomId, racerUid) &&
+                         incoming().userId == existing().userId &&
+                         incoming().roomId == existing().roomId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['driverName', 'carId', 'paintHex', 'posX', 'posY', 'headingRad', 'velX', 'velY', 'speedKmh', 'drifting', 'lap', 'checkpointIndex', 'progressScore', 'ready', 'finished', 'finishTimeMs', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(racerUid) && request.auth.uid == racerUid;
+      }
+    }
+  }
+}
