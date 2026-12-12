@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">Vice Drift</string>
+    <string name="guide_title">Driver\'s Guide</string>
+    <string name="guide_open_action">How to Play</string>
+    <string name="guide_close_action">Close Guide</string>
+    <!-- Replace with your Play Console Play Games Services Project ID if different from Firebase project_number -->
+    <string name="game_services_project_id" translatable="false">472159000305</string>
 </resources>

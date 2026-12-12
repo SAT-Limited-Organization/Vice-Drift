@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Pause
@@ -108,6 +109,7 @@ fun RaceScreen(
 
     var hud by remember { mutableStateOf(RaceHudSnapshot()) }
     var isPaused by remember { mutableStateOf(false) }
+    var showRaceGuide by remember { mutableStateOf(false) }
 
     // Touch controls state
     var steerLeft by remember { mutableStateOf(false) }
@@ -524,6 +526,17 @@ fun RaceScreen(
                             }
                         }
                         OutlinedButton(
+                            onClick = { showRaceGuide = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .testTag("pause_how_to_play_button")
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = NeonCyan)
+                            Spacer(Modifier.width(6.dp))
+                            Text("HOW TO PLAY", color = NeonCyan)
+                        }
+                        OutlinedButton(
                             onClick = onExitRace,
                             modifier = Modifier.fillMaxWidth().height(50.dp)
                         ) {
@@ -532,6 +545,10 @@ fun RaceScreen(
                     }
                 }
             }
+        }
+
+        if (showRaceGuide) {
+            RaceGuideDialog(onDismiss = { showRaceGuide = false })
         }
 
         // Finish Podium Results Overlay

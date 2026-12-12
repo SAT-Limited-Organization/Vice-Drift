@@ -22,11 +22,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,11 +56,19 @@ import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.auth.attemptAutoSignIn
 import com.example.auth.onGoogleSignInClicked
+import com.example.auth.onPlayGamesSignInClicked
 import com.example.ui.theme.AsphaltElevated
 import com.example.ui.theme.AsphaltNight
+import com.example.ui.theme.AsphaltSurface
 import com.example.ui.theme.ElectricCoral
+import com.example.ui.theme.EmeraldNitro
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.SodiumAmber
+
+private enum class AuthProviderMethod {
+    GOOGLE,
+    PLAY_GAMES
+}
 
 @Composable
 fun AuthScreen(
@@ -67,7 +78,7 @@ fun AuthScreen(
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
-    var isLoading by remember { mutableStateOf(true) }
+    var activeLoadingMethod by remember { mutableStateOf<AuthProviderMethod?>(AuthProviderMethod.GOOGLE) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -75,15 +86,17 @@ fun AuthScreen(
             context = context,
             credentialManager = credentialManager,
             onAuthSuccess = {
-                isLoading = false
+                activeLoadingMethod = null
                 onAuthSuccess()
             },
             onUnauthenticated = {
-                isLoading = false
+                activeLoadingMethod = null
             },
             scope = scope
         )
     }
+
+    val isLoading = activeLoadingMethod != null
 
     Box(
         modifier = Modifier
@@ -210,21 +223,21 @@ fun AuthScreen(
                 Button(
                     onClick = {
                         errorMessage = null
-                        isLoading = true
+                        activeLoadingMethod = AuthProviderMethod.GOOGLE
                         onGoogleSignInClicked(
                             context = context,
                             credentialManager = credentialManager,
                             onAuthSuccess = {
-                                isLoading = false
+                                activeLoadingMethod = null
                                 onAuthSuccess()
                             },
                             onAuthError = { msg ->
-                                isLoading = false
+                                activeLoadingMethod = null
                                 errorMessage = msg
                             },
                             scope = scope,
                             onAuthCancelled = {
-                                isLoading = false
+                                activeLoadingMethod = null
                             }
                         )
                     },
@@ -239,7 +252,7 @@ fun AuthScreen(
                         .height(56.dp)
                         .testTag("google_sign_in_button")
                 ) {
-                    if (isLoading) {
+                    if (activeLoadingMethod == AuthProviderMethod.GOOGLE) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(22.dp),
                             color = Color.White,
@@ -256,8 +269,87 @@ fun AuthScreen(
                     }
                 }
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HorizontalDivider(
+                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                    Text(
+                        text = "OR",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        errorMessage = null
+                        activeLoadingMethod = AuthProviderMethod.PLAY_GAMES
+                        onPlayGamesSignInClicked(
+                            context = context,
+                            onAuthSuccess = {
+                                activeLoadingMethod = null
+                                onAuthSuccess()
+                            },
+                            onAuthError = { msg ->
+                                activeLoadingMethod = null
+                                errorMessage = msg
+                            },
+                            scope = scope,
+                            onAuthCancelled = {
+                                activeLoadingMethod = null
+                            }
+                        )
+                    },
+                    enabled = !isLoading,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = AsphaltSurface.copy(alpha = 0.88f),
+                        contentColor = EmeraldNitro
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(
+                        width = 1.5.dp,
+                        color = EmeraldNitro.copy(alpha = if (isLoading) 0.3f else 0.85f)
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .testTag("play_games_sign_in_button")
+                ) {
+                    if (activeLoadingMethod == AuthProviderMethod.PLAY_GAMES) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            color = EmeraldNitro,
+                            strokeWidth = 2.5.dp
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text("LINKING PLAY GAMES...", style = MaterialTheme.typography.titleMedium)
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.SportsEsports,
+                            contentDescription = null,
+                            tint = EmeraldNitro,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "SIGN IN WITH PLAY GAMES",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
                 Text(
-                    text = "Sign in to sync your garage, track records, and competitive lobbies.",
+                    text = "Sign in with Google or Play Games to sync your garage, track records, and competitive lobbies.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center

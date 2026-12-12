@@ -21,6 +21,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Groups
@@ -71,7 +73,8 @@ fun HomeHubScreen(
     onSelectTrack: (TrackId) -> Unit,
     onLaunchSolo: (TrackId) -> Unit,
     onOpenMultiplayer: () -> Unit,
-    onOpenGarage: () -> Unit
+    onOpenGarage: () -> Unit,
+    onOpenGuide: () -> Unit
 ) {
     val activeCar = CarClass.fromId(profile.selectedCarId)
 
@@ -214,6 +217,59 @@ fun HomeHubScreen(
                     Icon(Icons.Filled.Groups, contentDescription = null, tint = NeonCyan)
                     Spacer(Modifier.width(6.dp))
                     Text("LIVE PvP", style = MaterialTheme.typography.titleMedium, color = NeonCyan)
+                }
+            }
+        }
+
+        item {
+            Surface(
+                color = AsphaltSurface,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .border(1.dp, NeonCyan.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                    .clickable(onClick = onOpenGuide)
+                    .testTag("home_how_to_play_card")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        color = NeonCyan.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                                contentDescription = null,
+                                tint = NeonCyan
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "DRIVER'S GUIDE • HOW TO PLAY",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Controls, drift combos, nitro boost & PvP tips",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "Open Driver's Guide",
+                        tint = NeonCyan
+                    )
                 }
             }
         }

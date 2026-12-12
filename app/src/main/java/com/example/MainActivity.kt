@@ -6,13 +6,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
 import com.badlogic.gdx.backends.android.AndroidFragmentApplication
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
@@ -29,6 +32,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -61,6 +65,7 @@ import com.example.data.UserProfile
 import com.example.ui.MainTab
 import com.example.ui.MainViewModel
 import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.DriverGuideScreen
 import com.example.ui.screens.GarageScreen
 import com.example.ui.screens.HomeHubScreen
 import com.example.ui.screens.LeaderboardScreen
@@ -206,6 +211,19 @@ fun AuthenticatedRoot(
     }
 
     var currentTab by rememberSaveable { mutableStateOf(MainTab.RACE) }
+    var showGuide by rememberSaveable { mutableStateOf(false) }
+
+    if (showGuide) {
+        DriverGuideScreen(
+            onBack = { showGuide = false },
+            onStartQuickRace = {
+                showGuide = false
+                viewModel.launchSoloRace(selectedTrack)
+            }
+        )
+        return
+    }
+
     if (currentTab != MainTab.RACE) {
         BackHandler { currentTab = MainTab.RACE }
     }
@@ -219,14 +237,40 @@ fun AuthenticatedRoot(
             topBar = {
                 TopAppBar(
                     title = {
-                        Text(
-                            text = "VICE DRIFT",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = ElectricCoral
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "VICE DRIFT",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = ElectricCoral
+                            )
+                            Surface(
+                                color = NeonCyan.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    text = "v${BuildConfig.VERSION_NAME}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = NeonCyan,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = AsphaltNight),
                     actions = {
+                        IconButton(
+                            onClick = { showGuide = true },
+                            modifier = Modifier.testTag("open_guide_button")
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.MenuBook,
+                                contentDescription = "How to Play Guide",
+                                tint = NeonCyan
+                            )
+                        }
                         IconButton(
                             onClick = { signOutUser(credentialManager, scope) },
                             modifier = Modifier.testTag("sign_out_button")
@@ -289,7 +333,8 @@ fun AuthenticatedRoot(
                                 onSelectTrack = viewModel::selectTrack,
                                 onLaunchSolo = { viewModel.launchSoloRace(it) },
                                 onOpenMultiplayer = { currentTab = MainTab.MULTIPLAYER },
-                                onOpenGarage = { currentTab = MainTab.GARAGE }
+                                onOpenGarage = { currentTab = MainTab.GARAGE },
+                                onOpenGuide = { showGuide = true }
                             )
                             MainTab.MULTIPLAYER -> MultiplayerLobbyScreen(
                                 currentUserId = currentUserId,
