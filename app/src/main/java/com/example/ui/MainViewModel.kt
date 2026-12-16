@@ -4,7 +4,9 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.CarClass
+import com.example.data.DailyClaimReceipt
 import com.example.data.LeaderboardEntry
+import com.example.data.RaceCreditBreakdown
 import com.example.data.RaceRoom
 import com.example.data.RacerState
 import com.example.data.RacingRepository
@@ -59,6 +61,12 @@ class MainViewModel(
 
     private val _isBusy = MutableStateFlow(false)
     val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
+
+    private val _lastClaimReceipt = MutableStateFlow<DailyClaimReceipt?>(null)
+    val lastClaimReceipt: StateFlow<DailyClaimReceipt?> = _lastClaimReceipt.asStateFlow()
+
+    private val _lastRacePayout = MutableStateFlow<RaceCreditBreakdown?>(null)
+    val lastRacePayout: StateFlow<RaceCreditBreakdown?> = _lastRacePayout.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -148,6 +156,47 @@ class MainViewModel(
         _actionMessage.value = null
     }
 
+    fun clearClaimReceipt() {
+        _lastClaimReceipt.value = null
+    }
+
+    fun claimDailyReward(onClaimed: (DailyClaimReceipt) -> Unit = {}) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val res = repository.claimDailyReward(currentUserId)
+            _isBusy.value = false
+            res.onSuccess { receipt ->
+                _lastClaimReceipt.value = receipt
+                _actionMessage.value = "Day ${receipt.newStreak} Streak Claimed: +${receipt.totalCreditsAwarded} SC!"
+                onClaimed(receipt)
+            }.onFailure { err ->
+                _actionMessage.value = err.localizedMessage ?: "Could not claim daily reward"
+            }
+        }
+    }
+
+    fun unlockCar(carClass: CarClass) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val res = repository.unlockCar(currentUserId, carClass)
+            _isBusy.value = false
+            _actionMessage.value = if (res.isSuccess) {
+                "${carClass.displayName} unlocked & equipped!"
+            } else {
+                res.exceptionOrNull()?.localizedMessage ?: "Could not unlock ${carClass.displayName}"
+            }
+        }
+    }
+
+    fun setDailyReminderEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            val res = repository.setDailyReminderEnabled(currentUserId, enabled)
+            if (res.isFailure) {
+                _actionMessage.value = res.exceptionOrNull()?.localizedMessage ?: "Failed to update reminder preference"
+            }
+        }
+    }
+
     fun saveGarage(driverName: String, carClass: CarClass, paintHex: String) {
         viewModelScope.launch {
             _isBusy.value = true
@@ -162,10 +211,12 @@ class MainViewModel(
     }
 
     fun launchSoloRace(trackId: TrackId, totalLaps: Int = trackId.defaultLaps) {
+        _lastRacePayout.value = null
         _activeRace.value = RaceLaunchConfig(trackId = trackId, totalLaps = totalLaps, roomId = null)
     }
 
     fun launchMultiplayerRace(room: RaceRoom) {
+        _lastRacePayout.value = null
         _activeRace.value = RaceLaunchConfig(
             trackId = TrackId.fromId(room.trackId),
             totalLaps = room.totalLaps.toInt().coerceIn(1, 5),
@@ -293,8 +344,10 @@ class MainViewModel(
                 won = won,
                 multiplayer = roomId != null
             )
-            if (res.isFailure) {
-                _actionMessage.value = res.exceptionOrNull()?.localizedMessage ?: "Failed to save race record"
+            res.onSuccess { payout ->
+                _lastRacePayout.value = payout
+            }.onFailure { err ->
+                _actionMessage.value = err.localizedMessage ?: "Failed to save race record"
             }
         }
     }

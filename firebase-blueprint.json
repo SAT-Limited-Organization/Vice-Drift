@@ -13,10 +13,17 @@
         "racesCompleted": { "type": "integer", "description": "Total completed races." },
         "totalDriftScore": { "type": "integer", "description": "Cumulative drift score across all races." },
         "bestLapMs": { "type": "integer", "description": "Fastest lap time in milliseconds (0 if unset)." },
+        "credits": { "type": "integer", "description": "Street Credits balance earned from daily rewards and races." },
+        "loginStreak": { "type": "integer", "description": "Current consecutive daily login streak." },
+        "longestStreak": { "type": "integer", "description": "Highest consecutive daily login streak achieved." },
+        "lastRewardClaimEpochDay": { "type": "integer", "description": "Local epoch day of the most recent daily reward claim (0 if unclaimed)." },
+        "totalRewardsClaimed": { "type": "integer", "description": "Total number of daily rewards claimed." },
+        "unlockedCarIds": { "type": "array", "description": "List of vehicle class IDs unlocked by the driver." },
+        "dailyReminderEnabled": { "type": "boolean", "description": "Whether daily login streak reminder notifications are enabled." },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
       },
-      "required": ["userId", "driverName", "selectedCarId", "primaryPaintHex", "wins", "racesCompleted", "totalDriftScore", "bestLapMs", "createdAt", "updatedAt"]
+      "required": ["userId", "driverName", "selectedCarId", "primaryPaintHex", "wins", "racesCompleted", "totalDriftScore", "bestLapMs", "credits", "loginStreak", "longestStreak", "lastRewardClaimEpochDay", "totalRewardsClaimed", "unlockedCarIds", "dailyReminderEnabled", "createdAt", "updatedAt"]
     },
     "LeaderboardEntry": {
       "title": "LeaderboardEntry",

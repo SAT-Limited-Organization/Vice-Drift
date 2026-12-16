@@ -96,6 +96,13 @@ class RacingRepository(
                 "racesCompleted" to 0L,
                 "totalDriftScore" to 0L,
                 "bestLapMs" to 0L,
+                "credits" to 250L,
+                "loginStreak" to 0L,
+                "longestStreak" to 0L,
+                "lastRewardClaimEpochDay" to 0L,
+                "totalRewardsClaimed" to 0L,
+                "unlockedCarIds" to listOf(CarClass.BANSHEE_GT.id),
+                "dailyReminderEnabled" to true,
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -117,6 +124,133 @@ class RacingRepository(
         }
     }
 
+    suspend fun claimDailyReward(userId: String): Result<DailyClaimReceipt> {
+        val path = "users/$userId"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Refusing cross-user daily reward claim" }
+            val userRef = db.collection("users").document(uid)
+            val today = DailyRewardCatalog.currentLocalEpochDay()
+
+            val receipt = db.runTransaction { tx ->
+                val snap = tx.get(userRef)
+                val profile = if (snap.exists()) {
+                    snap.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                } else null
+                val current = profile ?: throw IllegalStateException("Driver profile not ready yet.")
+                val status = DailyRewardCatalog.evaluate(current)
+                if (!status.canClaimToday) {
+                    throw IllegalStateException("Today's daily reward has already been claimed.")
+                }
+
+                val newBalance = (current.credits + status.totalClaimCredits).coerceIn(0L, 100_000_000L)
+                val nextLongest = maxOf(current.longestStreak, status.nextClaimStreak).coerceIn(0L, 10_000L)
+                val nextTotalClaimed = (current.totalRewardsClaimed + 1L).coerceIn(0L, 10_000L)
+
+                tx.update(
+                    userRef,
+                    mapOf(
+                        "credits" to newBalance,
+                        "loginStreak" to status.nextClaimStreak.coerceIn(0L, 10_000L),
+                        "longestStreak" to nextLongest,
+                        "lastRewardClaimEpochDay" to today,
+                        "totalRewardsClaimed" to nextTotalClaimed,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+
+                DailyClaimReceipt(
+                    newStreak = status.nextClaimStreak,
+                    baseCredits = status.baseCredits,
+                    streakBonusCredits = status.streakBonusCredits,
+                    totalCreditsAwarded = status.totalClaimCredits,
+                    newBalance = newBalance
+                )
+            }.await()
+
+            Result.success(receipt)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun unlockCar(userId: String, carClass: CarClass): Result<Unit> {
+        val path = "users/$userId"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Refusing cross-user car unlock" }
+            val userRef = db.collection("users").document(uid)
+
+            db.runTransaction { tx ->
+                val snap = tx.get(userRef)
+                val current = snap.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    ?: throw IllegalStateException("Driver profile not found.")
+                val unlocked = current.unlockedCarIds.ifEmpty { listOf(CarClass.BANSHEE_GT.id) }.toMutableList()
+                if (!unlocked.contains(current.selectedCarId)) {
+                    unlocked.add(current.selectedCarId)
+                }
+                if (unlocked.contains(carClass.id)) {
+                    tx.update(
+                        userRef,
+                        mapOf(
+                            "selectedCarId" to carClass.id,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                    return@runTransaction
+                }
+
+                if (current.credits < carClass.unlockCostCredits) {
+                    throw IllegalStateException(
+                        "Need ${carClass.unlockCostCredits - current.credits} more Street Credits to unlock ${carClass.displayName}."
+                    )
+                }
+
+                unlocked.add(carClass.id)
+                val remainingCredits = (current.credits - carClass.unlockCostCredits).coerceAtLeast(0L)
+                tx.update(
+                    userRef,
+                    mapOf(
+                        "credits" to remainingCredits,
+                        "unlockedCarIds" to unlocked.distinct().take(4),
+                        "selectedCarId" to carClass.id,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }.await()
+
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun setDailyReminderEnabled(userId: String, enabled: Boolean): Result<Unit> {
+        val path = "users/$userId"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Refusing cross-user preference update" }
+            db.collection("users").document(uid).update(
+                mapOf(
+                    "dailyReminderEnabled" to enabled,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
     suspend fun updateGarageSetup(
         userId: String,
         driverName: String,
@@ -129,7 +263,16 @@ class RacingRepository(
             check(uid == userId) { "Refusing cross-user garage update" }
             val safeName = sanitizeDriverName(driverName)
             require(paintHex.matches(Regex("^#[0-9a-fA-F]{6,8}$"))) { "Invalid paint hex" }
-            db.collection("users").document(uid).update(
+            val userRef = db.collection("users").document(uid)
+            val snap = userRef.get().await()
+            val current = snap.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            val unlocked = current?.unlockedCarIds.orEmpty().ifEmpty { listOf(CarClass.BANSHEE_GT.id) }
+            val allowed = carClass.unlockCostCredits == 0L ||
+                unlocked.contains(carClass.id) ||
+                current?.selectedCarId == carClass.id
+            require(allowed) { "Unlock ${carClass.displayName} with Street Credits first." }
+
+            userRef.update(
                 mapOf(
                     "driverName" to safeName,
                     "selectedCarId" to carClass.id,
@@ -156,7 +299,7 @@ class RacingRepository(
         driftScore: Long,
         won: Boolean,
         multiplayer: Boolean
-    ): Result<Unit> {
+    ): Result<RaceCreditBreakdown> {
         val userPath = "users/$userId"
         return try {
             val uid = requireUserId()
@@ -168,6 +311,18 @@ class RacingRepository(
 
             val userRef = db.collection("users").document(uid)
             val userSnap = userRef.get().await()
+            val profile = userSnap.toObject(
+                UserProfile::class.java,
+                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+            )
+            val effectiveStreak = profile?.let { DailyRewardCatalog.evaluate(it).currentStreak } ?: 0L
+            val payout = DailyRewardCatalog.calculateRacePayout(
+                won = won,
+                multiplayer = multiplayer,
+                driftScore = safeDrift,
+                loginStreak = effectiveStreak
+            )
+
             if (userSnap.exists()) {
                 val prevBest = userSnap.getLong("bestLapMs") ?: 0L
                 val nextBest = if (prevBest <= 0L || safeBestLap < prevBest) safeBestLap else prevBest
@@ -176,6 +331,7 @@ class RacingRepository(
                         "wins" to FieldValue.increment(if (won) 1L else 0L),
                         "racesCompleted" to FieldValue.increment(1L),
                         "totalDriftScore" to FieldValue.increment(safeDrift),
+                        "credits" to FieldValue.increment(payout.totalEarned),
                         "bestLapMs" to nextBest,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
@@ -196,7 +352,7 @@ class RacingRepository(
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             lbDoc.set(lbPayload).await()
-            Result.success(Unit)
+            Result.success(payout)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -73,6 +73,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.commit
 import com.example.data.CarClass
+import com.example.data.RaceCreditBreakdown
 import com.example.data.RacerState
 import com.example.data.TrackId
 import com.example.data.UserProfile
@@ -99,6 +100,7 @@ fun RaceScreen(
     totalLaps: Int,
     roomId: String?,
     remoteRacers: List<RacerState>,
+    racePayout: RaceCreditBreakdown?,
     onPublishTelemetry: (String, RacerState) -> Unit,
     onRaceFinished: (bestLapMs: Long, totalRaceMs: Long, driftScore: Long, won: Boolean) -> Unit,
     onExitRace: () -> Unit
@@ -614,6 +616,40 @@ fun RaceScreen(
                         ) {
                             Text("Best Lap: ${formatLapTime(hud.bestLapMs)}", style = MaterialTheme.typography.labelLarge, color = NeonCyan)
                             Text("Drift: ${hud.totalDriftScore}", style = MaterialTheme.typography.labelLarge, color = HotMagenta)
+                        }
+
+                        if (racePayout != null) {
+                            Surface(
+                                color = SodiumAmber.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(1.dp, SodiumAmber.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (racePayout.streakBonusPercent > 0) {
+                                            "REWARD (+${racePayout.streakBonusPercent}% STREAK)"
+                                        } else {
+                                            "RACE REWARD"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = SodiumAmber
+                                    )
+                                    Text(
+                                        text = "+${racePayout.totalEarned} SC",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = SodiumAmber
+                                    )
+                                }
+                            }
                         }
 
                         Row(

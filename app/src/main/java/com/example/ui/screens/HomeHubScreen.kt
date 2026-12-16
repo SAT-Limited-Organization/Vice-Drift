@@ -23,9 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Button
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.CarClass
+import com.example.data.DailyRewardCatalog
 import com.example.data.TrackId
 import com.example.data.UserProfile
 import com.example.game.TrackCatalog
@@ -74,9 +77,11 @@ fun HomeHubScreen(
     onLaunchSolo: (TrackId) -> Unit,
     onOpenMultiplayer: () -> Unit,
     onOpenGarage: () -> Unit,
-    onOpenGuide: () -> Unit
+    onOpenGuide: () -> Unit,
+    onOpenDailyRewards: () -> Unit
 ) {
     val activeCar = CarClass.fromId(profile.selectedCarId)
+    val streakStatus = DailyRewardCatalog.evaluate(profile)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -153,6 +158,79 @@ fun HomeHubScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+        }
+
+        // Daily Login Streak & Currency Bonus Card
+        item {
+            val accent = if (streakStatus.canClaimToday) SodiumAmber else EmeraldNitro
+            Surface(
+                color = AsphaltElevated,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(1.5.dp, accent.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
+                    .clickable(onClick = onOpenDailyRewards)
+                    .testTag("home_daily_reward_card")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        color = accent.copy(alpha = 0.18f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (streakStatus.canClaimToday) {
+                                    Icons.Filled.CardGiftcard
+                                } else {
+                                    Icons.Filled.LocalFireDepartment
+                                },
+                                contentDescription = "Daily Streak Rewards",
+                                tint = accent
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (streakStatus.canClaimToday) {
+                                "DAY ${streakStatus.nextClaimStreak} REWARD READY • +${streakStatus.totalClaimCredits} SC"
+                            } else {
+                                "DAY ${streakStatus.currentStreak} STREAK • +${streakStatus.raceCreditBonusPercent}% RACE SC"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = accent
+                        )
+                        Text(
+                            text = if (streakStatus.canClaimToday) {
+                                "Tap to claim your daily login crate & keep streak bonus"
+                            } else {
+                                "Wallet: ${profile.credits} SC • Alerts & 7-day calendar"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Surface(
+                        color = accent,
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = if (streakStatus.canClaimToday) "CLAIM" else "VIEW",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = AsphaltNight,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
                 }
             }
         }

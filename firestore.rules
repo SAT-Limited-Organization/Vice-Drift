@@ -40,6 +40,13 @@ service cloud.firestore {
              data.racesCompleted is int && data.racesCompleted >= 0 && data.racesCompleted <= 1000000 &&
              data.totalDriftScore is int && data.totalDriftScore >= 0 && data.totalDriftScore <= 100000000 &&
              data.bestLapMs is int && data.bestLapMs >= 0 && data.bestLapMs <= 3600000 &&
+             (!('credits' in data) || (data.credits is int && data.credits >= 0 && data.credits <= 100000000)) &&
+             (!('loginStreak' in data) || (data.loginStreak is int && data.loginStreak >= 0 && data.loginStreak <= 10000)) &&
+             (!('longestStreak' in data) || (data.longestStreak is int && data.longestStreak >= 0 && data.longestStreak <= 10000)) &&
+             (!('lastRewardClaimEpochDay' in data) || (data.lastRewardClaimEpochDay is int && data.lastRewardClaimEpochDay >= 0 && data.lastRewardClaimEpochDay <= 100000)) &&
+             (!('totalRewardsClaimed' in data) || (data.totalRewardsClaimed is int && data.totalRewardsClaimed >= 0 && data.totalRewardsClaimed <= 10000)) &&
+             (!('unlockedCarIds' in data) || (data.unlockedCarIds is list && data.unlockedCarIds.size() >= 1 && data.unlockedCarIds.size() <= 4)) &&
+             (!('dailyReminderEnabled' in data) || data.dailyReminderEnabled is bool) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -103,8 +110,8 @@ service cloud.firestore {
                        isValidId(userId) &&
                        request.auth.uid == userId &&
                        incoming().userId == request.auth.uid &&
-                       incoming().keys().hasAll(['userId', 'driverName', 'selectedCarId', 'primaryPaintHex', 'wins', 'racesCompleted', 'totalDriftScore', 'bestLapMs', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'driverName', 'selectedCarId', 'primaryPaintHex', 'wins', 'racesCompleted', 'totalDriftScore', 'bestLapMs', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasAll(['userId', 'driverName', 'selectedCarId', 'primaryPaintHex', 'wins', 'racesCompleted', 'totalDriftScore', 'bestLapMs', 'credits', 'loginStreak', 'longestStreak', 'lastRewardClaimEpochDay', 'totalRewardsClaimed', 'unlockedCarIds', 'dailyReminderEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'driverName', 'selectedCarId', 'primaryPaintHex', 'wins', 'racesCompleted', 'totalDriftScore', 'bestLapMs', 'credits', 'loginStreak', 'longestStreak', 'lastRewardClaimEpochDay', 'totalRewardsClaimed', 'unlockedCarIds', 'dailyReminderEnabled', 'createdAt', 'updatedAt']) &&
                        isValidUserProfile(incoming());
 
       allow update: if isSignedIn() &&
@@ -113,7 +120,7 @@ service cloud.firestore {
                        isValidUserProfile(incoming()) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['driverName', 'selectedCarId', 'primaryPaintHex', 'wins', 'racesCompleted', 'totalDriftScore', 'bestLapMs', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['driverName', 'selectedCarId', 'primaryPaintHex', 'wins', 'racesCompleted', 'totalDriftScore', 'bestLapMs', 'credits', 'loginStreak', 'longestStreak', 'lastRewardClaimEpochDay', 'totalRewardsClaimed', 'unlockedCarIds', 'dailyReminderEnabled', 'updatedAt']);
 
       allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
     }

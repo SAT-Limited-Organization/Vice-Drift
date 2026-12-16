@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -31,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -61,13 +64,18 @@ import com.example.ui.theme.SodiumAmber
 fun GarageScreen(
     profile: UserProfile,
     isSaving: Boolean,
-    onSaveGarage: (String, CarClass, String) -> Unit
+    onSaveGarage: (String, CarClass, String) -> Unit,
+    onUnlockCar: (CarClass) -> Unit
 ) {
     var driverName by remember(profile.driverName) { mutableStateOf(profile.driverName) }
     var selectedCar by remember(profile.selectedCarId) { mutableStateOf(CarClass.fromId(profile.selectedCarId)) }
     var selectedPaintHex by remember(profile.primaryPaintHex) { mutableStateOf(profile.primaryPaintHex) }
 
     val paintColor = remember(selectedPaintHex) { parsePaintColor(selectedPaintHex) }
+    val unlockedSet = remember(profile.unlockedCarIds, profile.selectedCarId) {
+        (profile.unlockedCarIds + CarClass.BANSHEE_GT.id + profile.selectedCarId).toSet()
+    }
+    val selectedUnlocked = selectedCar.unlockCostCredits == 0L || unlockedSet.contains(selectedCar.id)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -92,6 +100,23 @@ fun GarageScreen(
                     paintColor = paintColor,
                     modifier = Modifier.fillMaxSize()
                 )
+                Surface(
+                    color = AsphaltNight.copy(alpha = 0.84f),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp)
+                        .border(1.dp, SodiumAmber.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(Icons.Filled.MonetizationOn, contentDescription = "Street Credits", tint = SodiumAmber, modifier = Modifier.size(16.dp))
+                        Text("${profile.credits} SC", style = MaterialTheme.typography.labelLarge, color = SodiumAmber)
+                    }
+                }
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
@@ -139,6 +164,7 @@ fun GarageScreen(
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(CarClass.entries, key = { it.id }) { car ->
                     val active = car == selectedCar
+                    val isUnlocked = car.unlockCostCredits == 0L || unlockedSet.contains(car.id)
                     Card(
                         colors = CardDefaults.cardColors(
                             containerColor = if (active) AsphaltElevated else AsphaltSurface
@@ -157,16 +183,28 @@ fun GarageScreen(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = car.displayName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (active) NeonCyan else MaterialTheme.colorScheme.onSurface
+                                )
+                                if (!isUnlocked) {
+                                    Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = SodiumAmber, modifier = Modifier.size(15.dp))
+                                }
+                            }
                             Text(
-                                text = car.displayName,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (active) NeonCyan else MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "${(car.maxSpeedPx * 0.24f).toInt()} KM/H",
+                                text = if (isUnlocked) {
+                                    "${(car.maxSpeedPx * 0.24f).toInt()} KM/H • OWNED"
+                                } else {
+                                    "UNLOCK ${car.unlockCostCredits} SC"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (isUnlocked) MaterialTheme.colorScheme.onSurfaceVariant else SodiumAmber
                             )
                         }
                     }
@@ -220,23 +258,50 @@ fun GarageScreen(
                     .testTag("driver_name_input")
             )
             Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = { onSaveGarage(driverName, selectedCar, selectedPaintHex) },
-                enabled = !isSaving && driverName.trim().length >= 2,
-                colors = ButtonDefaults.buttonColors(containerColor = ElectricCoral),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .testTag("save_garage_button")
-            ) {
-                Icon(Icons.Filled.Save, contentDescription = null)
-                Spacer(Modifier.size(8.dp))
-                Text(
-                    text = if (isSaving) "SAVING..." else "SAVE GARAGE SETUP",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+            if (selectedUnlocked) {
+                Button(
+                    onClick = { onSaveGarage(driverName, selectedCar, selectedPaintHex) },
+                    enabled = !isSaving && driverName.trim().length >= 2,
+                    colors = ButtonDefaults.buttonColors(containerColor = ElectricCoral),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .testTag("save_garage_button")
+                ) {
+                    Icon(Icons.Filled.Save, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        text = if (isSaving) "SAVING..." else "SAVE GARAGE SETUP",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            } else {
+                val canAfford = profile.credits >= selectedCar.unlockCostCredits
+                Button(
+                    onClick = { onUnlockCar(selectedCar) },
+                    enabled = !isSaving && canAfford,
+                    colors = ButtonDefaults.buttonColors(containerColor = SodiumAmber),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .testTag("unlock_car_button")
+                ) {
+                    Icon(Icons.Filled.Lock, contentDescription = null, tint = AsphaltNight)
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        text = if (canAfford) {
+                            "UNLOCK ${selectedCar.displayName.uppercase()} • ${selectedCar.unlockCostCredits} SC"
+                        } else {
+                            "NEED ${selectedCar.unlockCostCredits - profile.credits} MORE SC"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = AsphaltNight
+                    )
+                }
             }
         }
     }

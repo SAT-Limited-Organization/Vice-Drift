@@ -60,7 +60,8 @@ enum class CarClass(
     val statSpeed: Float,       // 0..1 UI bar
     val statAccel: Float,
     val statHandling: Float,
-    val statDrift: Float
+    val statDrift: Float,
+    val unlockCostCredits: Long
 ) {
     BANSHEE_GT(
         id = "banshee_gt",
@@ -75,7 +76,8 @@ enum class CarClass(
         statSpeed = 0.84f,
         statAccel = 0.80f,
         statHandling = 0.78f,
-        statDrift = 0.86f
+        statDrift = 0.86f,
+        unlockCostCredits = 0L
     ),
     INFERNUS_V8(
         id = "infernus_v8",
@@ -90,7 +92,8 @@ enum class CarClass(
         statSpeed = 0.96f,
         statAccel = 0.90f,
         statHandling = 0.82f,
-        statDrift = 0.74f
+        statDrift = 0.74f,
+        unlockCostCredits = 2000L
     ),
     COMET_RS(
         id = "comet_rs",
@@ -105,7 +108,8 @@ enum class CarClass(
         statSpeed = 0.78f,
         statAccel = 0.85f,
         statHandling = 0.94f,
-        statDrift = 0.97f
+        statDrift = 0.97f,
+        unlockCostCredits = 600L
     ),
     TURISMO_X(
         id = "turismo_x",
@@ -120,7 +124,8 @@ enum class CarClass(
         statSpeed = 0.92f,
         statAccel = 0.95f,
         statHandling = 0.90f,
-        statDrift = 0.80f
+        statDrift = 0.80f,
+        unlockCostCredits = 1200L
     );
 
     companion object {
@@ -152,6 +157,13 @@ data class UserProfile(
     val racesCompleted: Long = 0L,
     val totalDriftScore: Long = 0L,
     val bestLapMs: Long = 0L,
+    val credits: Long = 250L,
+    val loginStreak: Long = 0L,
+    val longestStreak: Long = 0L,
+    val lastRewardClaimEpochDay: Long = 0L,
+    val totalRewardsClaimed: Long = 0L,
+    val unlockedCarIds: List<String> = listOf(CarClass.BANSHEE_GT.id),
+    val dailyReminderEnabled: Boolean = true,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )

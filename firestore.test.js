@@ -54,6 +54,13 @@ test("Unauthenticated users cannot read or write any collection", async () => {
       racesCompleted: 0,
       totalDriftScore: 0,
       bestLapMs: 0,
+      credits: 250,
+      loginStreak: 0,
+      longestStreak: 0,
+      lastRewardClaimEpochDay: 0,
+      totalRewardsClaimed: 0,
+      unlockedCarIds: ["banshee_gt"],
+      dailyReminderEnabled: true,
       createdAt: new Date(Date.now() - 1000),
       updatedAt: new Date(Date.now() - 1000),
     })
@@ -75,18 +82,39 @@ test("User profile isolation: owner create/update succeeds; cross-user and ghost
       racesCompleted: 0,
       totalDriftScore: 0,
       bestLapMs: 0,
+      credits: 250,
+      loginStreak: 0,
+      longestStreak: 0,
+      lastRewardClaimEpochDay: 0,
+      totalRewardsClaimed: 0,
+      unlockedCarIds: ["banshee_gt"],
+      dailyReminderEnabled: true,
       createdAt: now,
       updatedAt: now,
     })
   );
 
-  // Partial update succeeds
+  // Partial update for daily reward claim & garage unlock succeeds
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).update({
-      selectedCarId: "infernus_v8",
+      credits: 500,
+      loginStreak: 1,
+      longestStreak: 1,
+      lastRewardClaimEpochDay: 20803,
+      totalRewardsClaimed: 1,
+      unlockedCarIds: ["banshee_gt", "comet_rs"],
+      selectedCarId: "comet_rs",
       wins: 1,
       racesCompleted: 2,
       updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject negative credits
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      credits: -50,
+      updatedAt: new Date(Date.now() - 500),
     })
   );
 
